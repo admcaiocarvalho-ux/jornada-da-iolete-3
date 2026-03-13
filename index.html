@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A Jornada da Iolete</title>
+    <style>
+        * { box-sizing: border-box; touch-action: manipulation; }
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #1a1a1a; font-family: sans-serif; overflow: hidden; }
+
+        #game-container { 
+            width: 100%; max-width: 800px; height: 400px; 
+            background: #87CEEB url('https://www.transparenttextures.com/patterns/office.png'); 
+            border: 4px solid #333; position: relative; overflow: hidden; 
+        }
+
+        #iolete { 
+            width: 70px; height: 70px; 
+            background-image: url('iolete.png'); /* Corrigido para .png */
+            background-size: cover; background-position: center;
+            border-radius: 50%; border: 3px solid #ff69b4; 
+            position: absolute; bottom: 0; left: 50px; z-index: 10;
+        }
+
+        #ridson { 
+            width: 100px; height: 100px; 
+            background-image: url('ridson.png'); /* Corrigido para .png */
+            background-size: cover; background-position: center;
+            border: 4px solid #4169e1; border-radius: 15px; 
+            position: absolute; bottom: 10px; right: 40px; 
+            display: none; animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        .obstaculo { width: 80px; position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; }
+        .obstaculo-foto { 
+            width: 65px; height: 65px; 
+            background-size: cover; background-position: center; 
+            border-radius: 10px; border: 3px solid #fff;
+        }
+        .obstaculo-nome { background: rgba(0,0,0,0.8); color: white; font-size: 11px; padding: 2px 6px; border-radius: 10px; margin-bottom: 4px; }
+
+        #score { position: absolute; top: 15px; left: 15px; font-size: 18px; color: #333; background: rgba(255,255,255,0.8); padding: 5px 15px; border-radius: 20px; font-weight: bold; }
+        #mensagem { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; display: none; background: white; padding: 25px; border-radius: 20px; z-index: 100; width: 80%; border: 4px solid #333; }
+        button { padding: 12px 30px; font-size: 16px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 50px; font-weight: bold; }
+    </style>
+</head>
+<body onclick="jump()">
+
+    <div id="game-container">
+        <div id="score">Faltam: 10 colegas</div>
+        <div id="iolete"></div>
+        <div id="ridson"></div>
+        
+        <div id="mensagem">
+            <h2 id="titulo-msg"></h2>
+            <p id="texto-msg"></p>
+            <button onclick="resetGame()">Tentar de novo</button>
+        </div>
+    </div>
+
+    <script>
+        const iolete = document.getElementById('iolete');
+        const ridson = document.getElementById('ridson');
+        const scoreElement = document.getElementById('score');
+        const mensagem = document.getElementById('mensagem');
+        
+        // --- NOMES ATUALIZADOS CONFORME SEUS ARQUIVOS ---
+        const colegas = [
+            { nome: "Alexandre", foto: "alexandre.png" },
+            { nome: "Gabriel", foto: "gabriel.png" },
+            { nome: "Ita", foto: "ita.png" },
+            { nome: "Seu Antonio", foto: "seu antonio.png" },
+            { nome: "Ully", foto: "ully.png" }
+        ];
+
+        let position = 0;
+        let isJumping = false;
+        let isGameOver = false;
+        let isWin = false;
+        let countToWin = 10; 
+        let currentScore = 0;
+
+        function jump() {
+            if (!isJumping && !isGameOver && !isWin) {
+                isJumping = true;
+                let jumpHeight = 0;
+                let upInterval = setInterval(() => {
+                    if (jumpHeight >= 150) {
+                        clearInterval(upInterval);
+                        let downInterval = setInterval(() => {
+                            if (jumpHeight <= 0) { clearInterval(downInterval); isJumping = false; }
+                            jumpHeight -= 7;
+                            position = jumpHeight;
+                            iolete.style.bottom = position + 'px';
+                        }, 20);
+                    }
+                    jumpHeight += 7;
+                    position = jumpHeight;
+                    iolete.style.bottom = position + 'px';
+                }, 15);
+            }
+        }
+
+        document.addEventListener('keydown', (e) => { if(e.code === 'Space') { e.preventDefault(); jump(); } });
+
+        function createObstacle() {
+            if (isGameOver || isWin) return;
+
+            const div = document.createElement('div');
+            div.classList.add('obstaculo');
+            const colega = colegas[Math.floor(Math.random() * colegas.length)];
+            
+            div.innerHTML = `
+                <div class="obstaculo-nome">${colega.nome}</div>
+                <div class="obstaculo-foto" style="background-image: url('${encodeURIComponent(colega.foto)}')"></div>
+            `;
+            
+            document.getElementById('game-container').appendChild(div);
+            let obsPos = 850;
+            div.style.left = obsPos + 'px';
+
+            let timer = setInterval(() => {
+                if (isGameOver || isWin) { clearInterval(timer); div.remove(); return; }
+
+                if (obsPos < -100) {
+                    clearInterval(timer);
+                    div.remove();
+                    currentScore++;
+                    scoreElement.innerText = `Faltam: ${countToWin - currentScore}`;
+                    if (currentScore >= countToWin) win();
+                }
+
+                if (obsPos > 40 && obsPos < 100 && position < 60) {
+                    gameOver(colega.nome);
+                    clearInterval(timer);
+                }
+                obsPos -= 9;
+                div.style.left = obsPos + 'px';
+            }, 20);
+
+            if (!isWin) setTimeout(createObstacle, Math.random() * 1500 + 1000);
+        }
+
+        function gameOver(quem) {
+            isGameOver = true;
+            document.getElementById('titulo-msg').innerText = "Cuidado! 😅";
+            document.getElementById('texto-msg').innerText = `A Iolete parou para falar com ${quem} e não achou o Ridson!`;
+            mensagem.style.display = 'block';
+        }
+
+        function win() {
+            isWin = true;
+            ridson.style.display = 'block';
+            document.getElementById('titulo-msg').innerText = "O ENCONTRO VEIO! ❤️";
+            document.getElementById('texto-msg').innerText = "Iolete correu muito e finalmente encontrou o Ridson!";
+            mensagem.style.display = 'block';
+            scoreElement.innerText = "❤️ RIDSON ❤️";
+        }
+
+        function resetGame() { location.reload(); }
+
+        createObstacle();
+    </script>
+</body>
+</html>
